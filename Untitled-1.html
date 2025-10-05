@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Flappy Bird Clone Mobile</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background: #70c5ce;
+      font-family: sans-serif;
+      touch-action: manipulation;
+    }
+    canvas {
+      display: block;
+      background: #70c5ce;
+    }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+
+<script>
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+
+  function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // الأصوات
+  const soundDeath = new Audio();
+  // يمكنك استبداله بمسار صوت الموت لديك (mp3 أو wav)
+  soundDeath.src = "death.wav"; 
+  // تأكد أن ملف death.wav موجود في نفس المجلد أو عدّل المسار
+
+  // الصورة للطائر
+  const birdImg = new Image();
+  birdImg.src = "bird.png";  // استبدلها بالمسار الصحيح للصورة
+
+  const GRAVITY = 0.5;
+  const FLAP = -8;
+  const PIPE_WIDTH = 60;
+  const PIPE_GAP = 180;
+  const PIPE_SPEED = 2;
+
+  let bird = {
+    x: 80,
+    y: 150,
+    width: 40,
+    height: 30,
+    velocity: 0
+  };
+
+  let pipes = [];
+  let frame = 0;
+  let score = 0;
+  let gameOver = false;
+
+  function resetGame() {
+    bird.y = canvas.height / 2 - bird.height / 2;
+    bird.velocity = 0;
+    pipes = [];
+    frame = 0;
+    score = 0;
+    gameOver = false;
+  }
+
+  function drawBird() {
+    // إذا الصورة جاهزة نرسمها، وإلا نرسم مستطيل كنسخة احتياطية
+    if (birdImg.complete) {
+      ctx.drawImage(birdImg, bird.x, bird.y, bird.width, bird.height);
+    } else {
+      ctx.fillStyle = "#ff0";
+      ctx.fillRect(bird.x, bird.y, bird.width, bird.height);
+    }
+  }
+
+  function drawPipes() {
+    ctx.fillStyle = "#0f0";
+    for (let pipe of pipes) {
+      ctx.fillRect(pipe.x, 0, PIPE_WIDTH, pipe.top);
+      ctx.fillRect(pipe.x, pipe.top + PIPE_GAP, PIPE_WIDTH, canvas.height - (pipe.top + PIPE_GAP));
+    }
+  }
+
+  function drawScore() {
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 30px Arial";
+    ctx.fillText("Score: " + score, 20, 50);
+  }
+
+  function update() {
+    bird.velocity += GRAVITY;
+    bird.y += bird.velocity;
+
+    if (frame % 100 === 0) {
+      let topHeight = Math.random() * (canvas.height - PIPE_GAP - 100) + 20;
+      pipes.push({ x: canvas.width, top: topHeight, passed: false });
+    }
+
+    for (let pipe of pipes) {
+      pipe.x -= PIPE_SPEED;
+
+      if (!pipe.passed && pipe.x + PIPE_WIDTH < bird.x) {
+        score++;
+        pipe.passed = true;
+      }
+
+      if (
+        bird.x < pipe.x + PIPE_WIDTH &&
+        bird.x + bird.width > pipe.x &&
+        (bird.y < pipe.top || bird.y + bird.height > pipe.top + PIPE_GAP)
+      ) {
+        gameOver = true;
+        soundDeath.play().catch(e => {
+          // في بعض الأجهزة قد لا يُسمع الصوت إذا لم تُفعل مسبقًا
+          console.warn("Sound play failed:", e);
+        });
+      }
+    }
+
+    pipes = pipes.filter(p => p.x + PIPE_WIDTH > 0);
+
+    if (bird.y + bird.height > canvas.height || bird.y < 0) {
+      gameOver = true;
+      soundDeath.play().catch(e => { console.warn("Sound play failed:", e); });
+    }
+
+    frame++;
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    drawBird();
+    drawPipes();
+    drawScore();
+
+    if (gameOver) {
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 40px Arial";
+      ctx.fillText("Game Over", canvas.width / 2 - 100, canvas.height / 2 - 20);
+      ctx.font = "20px Arial";
+      ctx.fillText("Tap or Press to Restart", canvas.width / 2 - 120, canvas.height / 2 + 20);
+    }
+  }
+
+  function loop() {
+    if (!gameOver) update();
+    draw();
+    requestAnimationFrame(loop);
+  }
+
+  function flap() {
+    if (gameOver) {
+      resetGame();
+    } else {
+      bird.velocity = FLAP;
+    }
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.code === "Space") flap();
+  });
+  document.addEventListener("touchstart", (e) => {
+    // لمنع السحب الافتراضي
+    e.preventDefault();
+    flap();
+  });
+  document.addEventListener("mousedown", flap);
+
+  // بدء اللعبة عندما تكون الصورة جاهزة (اختياري)
+  birdImg.onload = () => {
+    resetGame();
+    loop();
+  };
+  // إذا الصورة لم تُحمّل سريعًا، نبدأ على أي حال
+  resetGame();
+  loop();
+</script>
+</body>
+</html>
